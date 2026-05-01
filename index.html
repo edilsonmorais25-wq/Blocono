@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Minhas Notas · Ajuste Contínuo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: #f1f5f9;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .header {
+      background: #000;
+      color: white;
+      text-align: center;
+      padding: 16px;
+      font-size: 1.5rem;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .search-box {
+      padding: 12px 16px;
+      background: #f1f5f9;
+      flex-shrink: 0;
+    }
+    #searchInput {
+      width: 100%;
+      padding: 10px 16px;
+      border-radius: 40px;
+      border: 1px solid #cbd5e1;
+      font-size: 1rem;
+      outline: none;
+    }
+    .notes-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 16px 90px;
+    }
+    .note-card {
+      background: white;
+      border-radius: 20px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .note-card:active { transform: scale(0.99); }
+    .note-title {
+      font-weight: 600;
+      font-size: 1rem;
+      color: #0f172a;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .fixed-note {
+      background: #fffbeb;
+      border-left: 5px solid #f59e0b;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+    }
+    .action-btn {
+      background: #e2e8f0;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 30px;
+      font-size: 1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .action-btn:active { transform: scale(0.94); }
+    .delete-btn { background: #fee2e2; color: #b91c1c; }
+    .pin-btn { background: #fff3e0; color: #d97706; }
+    .fab {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #000;
+      color: white;
+      width: 60px;
+      height: 60px;
+      border-radius: 30px;
+      border: none;
+      font-size: 32px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+      z-index: 100;
+    }
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 200;
+    }
+    .modal-container {
+      background: white;
+      width: 90%;
+      max-width: 500px;
+      height: 85%;
+      max-height: 700px;
+      border-radius: 32px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 35px rgba(0,0,0,0.2);
+    }
+    .modal-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .global-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: #f1f5f9;
+      padding: 6px 12px;
+      border-radius: 40px;
+      flex-wrap: wrap;
+    }
+    .tool-btn {
+      background: white;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.05s linear;
+    }
+    .tool-btn:active { transform: scale(0.96); }
+    .font-select {
+      background: white;
+      border: 1px solid #cbd5e1;
+      border-radius: 30px;
+      padding: 0 10px;
+      font-size: 0.75rem;
+      height: 32px;
+      cursor: pointer;
+    }
+    .editor-title, .editor-body {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 10px 14px;
+      outline: none;
+      font-size: 0.95rem;
+    }
+    .editor-title {
+      font-weight: 600;
+      min-height: 50px;
+    }
+    .editor-body {
+      min-height: 160px;
+      line-height: 1.4;
+    }
+    .modal-footer {
+      display: flex;
+      gap: 12px;
+      padding: 12px 16px;
+      border-top: 1px solid #e2e8f0;
+      background: white;
+    }
+    .save-btn, .close-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 40px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .save-btn { background: #2e7d32; color: white; }
+    .close-btn { background: #e2e8f0; color: #1e293b; }
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: white;
+      padding: 8px 20px;
+      border-radius: 40px;
+      font-size: 0.85rem;
+      z-index: 300;
+      display: none;
+      white-space: nowrap;
+    }
+    .confirm-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 400;
+    }
+    .confirm-card {
+      background: white;
+      width: 280px;
+      border-radius: 28px;
+      padding: 24px 20px;
+      text-align: center;
+    }
+    .confirm-card p { margin: 16px 0; }
+    .confirm-buttons { display: flex; gap: 12px; }
+    .confirm-buttons button {
+      flex: 1;
+      padding: 10px;
+      border-radius: 40px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .confirm-yes { background: #e53935; color: white; }
+    .confirm-no { background: #e2e8f0; }
+    .hidden-color { position: fixed; opacity: 0; pointer-events: none; width: 0; height: 0; }
+  </style>
+</head>
+<body>
+<div class="header">📘 Minhas Notas</div>
+<div class="search-box"><input type="text" id="searchInput" placeholder="🔎 Buscar..."></div>
+<div class="notes-list" id="notesList"></div>
+<button class="fab" id="fabBtn">+</button>
+
+<div class="modal" id="editorModal">
+  <div class="modal-container">
+    <div class="modal-content">
+      <div class="global-toolbar">
+        <button class="tool-btn" id="colorBtn">🎨</button>
+        <button class="tool-btn" id="incFontBtn">A+</button>
+        <button class="tool-btn" id="decFontBtn">A-</button>
+        <select id="fontSelect" class="font-select">
+          <option value="Arial">Arial</option>
+          <option value="'Times New Roman', Times">Times</option>
+          <option value="'Courier New', Courier">Courier</option>
+          <option value="Georgia, serif">Georgia</option>
+          <option value="Verdana, sans-serif">Verdana</option>
+        </select>
+      </div>
+      <div id="titleEditor" class="editor-title" contenteditable="true"></div>
+      <div id="bodyEditor" class="editor-body" contenteditable="true"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="save-btn" id="saveNoteBtn">✓ Salvar</button>
+      <button class="close-btn" id="closeModalBtn">✗ Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastMsg" class="toast"></div>
+<div class="confirm-modal" id="confirmDeleteModal">
+  <div class="confirm-card">
+    <div style="font-size:1.3rem; font-weight:bold;">🗑️ Excluir</div>
+    <p id="confirmMsg">Tem certeza?</p>
+    <div class="confirm-buttons">
+      <button id="confirmNoBtn">Cancelar</button>
+      <button id="confirmYesBtn">Excluir</button>
+    </div>
+  </div>
+</div>
+<input type="color" id="hiddenColorPicker" class="hidden-color">
+
+<script>
+  (function() {
+    // DOM elements
+    const notesList = document.getElementById('notesList');
+    const searchInput = document.getElementById('searchInput');
+    const fabBtn = document.getElementById('fabBtn');
+    const editorModal = document.getElementById('editorModal');
+    const titleEditor = document.getElementById('titleEditor');
+    const bodyEditor = document.getElementById('bodyEditor');
+    const saveBtn = document.getElementById('saveNoteBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const toastMsg = document.getElementById('toastMsg');
+    const confirmModal = document.getElementById('confirmDeleteModal');
+    const confirmMsgSpan = document.getElementById('confirmMsg');
+    const confirmNo = document.getElementById('confirmNoBtn');
+    const confirmYes = document.getElementById('confirmYesBtn');
+    const colorPicker = document.getElementById('hiddenColorPicker');
+
+    const colorBtn = document.getElementById('colorBtn');
+    const incFontBtn = document.getElementById('incFontBtn');
+    const decFontBtn = document.getElementById('decFontBtn');
+    const fontSelect = document.getElementById('fontSelect');
+
+    let notes = [];
+    let currentEditIndex = null;
+    let pendingDeleteIndex = null;
+    let activeEditor = null; // 'title' ou 'body'
+
+    // --- Configuração do tamanho contínuo usando execCommand fontSize (níveis 1..7) ---
+    // Mapeamento: nível 1 = 10px, nível 7 = 36px (linear)
+    const minLevel = 1, maxLevel = 7;
+    function pxToLevel(px) {
+      let level = Math.round((px - 10) / (36 - 10) * (maxLevel - minLevel) + minLevel);
+      return Math.min(maxLevel, Math.max(minLevel, level));
+    }
+    function levelToPx(level) {
+      return Math.round(10 + (level - 1) * (36 - 10) / (maxLevel - 1));
+    }
+
+    function getSelectionFontLevel() {
+      if (!activeEditor) return null;
+      const editor = activeEditor === 'title' ? titleEditor : bodyEditor;
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return null;
+      const range = sel.getRangeAt(0);
+      if (range.collapsed) return null;
+      // Obtém o elemento comum da seleção
+      let container = range.commonAncestorContainer;
+      if (container.nodeType === 3) container = container.parentElement;
+      const computed = window.getComputedStyle(container).fontSize;
+      let px = 16;
+      if (computed) px = parseFloat(computed);
+      return pxToLevel(px);
+    }
+
+    function applyFontSizeDelta(delta) {
+      if (!activeEditor) return;
+      const editor = activeEditor === 'title' ? titleEditor : bodyEditor;
+      editor.focus();
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if (range.collapsed) return;
+      
+      let currentLevel = getSelectionFontLevel();
+      if (currentLevel === null) currentLevel = 4; // nível médio (≈ 18px)
+      let newLevel = currentLevel + delta;
+      newLevel = Math.min(maxLevel, Math.max(minLevel, newLevel));
+      if (newLevel === currentLevel) return;
+      
+      // Aplica o comando fontSize (valores de 1 a 7)
+      document.execCommand('fontSize', false, newLevel.toString());
+      editor.blur();
+      editor.focus();
+    }
+
+    // Repetição contínua
+    let repeatInterval = null;
+    function startContinuous(delta) {
+      if (repeatInterval) clearInterval(repeatInterval);
+      // Aplica uma vez imediatamente
+      applyFontSizeDelta(delta);
+      // Depois aplica repetidamente a cada 100ms
+      repeatInterval = setInterval(() => {
+        applyFontSizeDelta(delta);
+      }, 100);
+    }
+    function stopContinuous() {
+      if (repeatInterval) {
+        clearInterval(repeatInterval);
+        repeatInterval = null;
+      }
+    }
+
+    // Eventos de pressionar/soltar para os botões (mouse e toque)
+    function addPressEvents(btn, delta) {
+      const start = (e) => {
+        e.preventDefault();
+        startContinuous(delta);
+      };
+      const stop = () => stopContinuous();
+      btn.addEventListener('mousedown', start);
+      btn.addEventListener('mouseup', stop);
+      btn.addEventListener('mouseleave', stop);
+      btn.addEventListener('touchstart', start, { passive: false });
+      btn.addEventListener('touchend', stop);
+      btn.addEventListener('touchcancel', stop);
+    }
+    addPressEvents(incFontBtn, +1);
+    addPressEvents(decFontBtn, -1);
+
+    // Ferramenta de cor e fonte (sem repetição)
+    function applyToActiveEditor(command, value) {
+      if (!activeEditor) return;
+      const editor = activeEditor === 'title' ? titleEditor : bodyEditor;
+      editor.focus();
+      const sel = window.getSelection();
+      if (!sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if (range.collapsed && command !== 'fontName') return;
+      if (command === 'fontName') {
+        document.execCommand('fontName', false, value);
+      } else if (command === 'foreColor') {
+        document.execCommand('foreColor', false, value);
+      }
+      editor.blur();
+      editor.focus();
+    }
+
+    titleEditor.addEventListener('focus', () => activeEditor = 'title');
+    bodyEditor.addEventListener('focus', () => activeEditor = 'body');
+
+    fontSelect.addEventListener('change', () => {
+      if (activeEditor) applyToActiveEditor('fontName', fontSelect.value);
+    });
+    colorBtn.addEventListener('click', () => {
+      if (!activeEditor) activeEditor = 'title';
+      colorPicker.click();
+    });
+    colorPicker.addEventListener('input', (e) => {
+      if (activeEditor) applyToActiveEditor('foreColor', e.target.value);
+    });
+    colorPicker.addEventListener('change', () => { activeEditor = null; });
+
+    // --- Storage e demais funções (sem alterações) ---
+    function showToast(text, icon = '✅') {
+      toastMsg.innerHTML = `${icon} ${text}`;
+      toastMsg.style.display = 'block';
+      setTimeout(() => toastMsg.style.display = 'none', 1800);
+    }
+
+    function saveToStorage() { localStorage.setItem('myNotes', JSON.stringify(notes)); }
+    function loadFromStorage() {
+      const data = localStorage.getItem('myNotes');
+      if (data) {
+        try {
+          notes = JSON.parse(data);
+          notes = notes.map(n => ({ ...n, fixed: n.fixed === true, titleHtml: n.titleHtml || n.title || 'Nova nota', bodyHtml: n.bodyHtml || n.body || '' }));
+        } catch(e) { notes = []; }
+      }
+      if (notes.length === 0) {
+        notes = [
+          { titleHtml: '✨ Bem-vindo', bodyHtml: 'Selecione um texto e mantenha pressionado A+ ou A- para aumentar/diminuir continuamente.<br>Use 🎨 para cores e o seletor de fonte.', fixed: true },
+          { titleHtml: '🎨 Exemplo', bodyHtml: '<span style="color:#2c5f2d;font-size:20px;">Texto estilizado</span>', fixed: false }
+        ];
+        saveToStorage();
+      }
+    }
+
+    function stripHtml(html) { const div = document.createElement('div'); div.innerHTML = html; return div.textContent || div.innerText || ''; }
+    function escapeHtml(str) { return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;'); }
+
+    function renderNotes() {
+      const term = searchInput.value.trim().toLowerCase();
+      let filtered = notes.filter(n => stripHtml(n.titleHtml).toLowerCase().includes(term) || stripHtml(n.bodyHtml).toLowerCase().includes(term));
+      const sorted = [...filtered].sort((a,b) => (b.fixed ? 1 : 0) - (a.fixed ? 1 : 0));
+      if (sorted.length === 0) {
+        notesList.innerHTML = '<div style="text-align:center; color:#94a3b8; padding:40px;">📭 Nenhuma nota encontrada</div>';
+        return;
+      }
+      let html = '';
+      sorted.forEach(nota => {
+        const idx = notes.findIndex(n => n === nota);
+        if (idx === -1) return;
+        html += `<div class="note-card ${nota.fixed ? 'fixed-note' : ''}" data-idx="${idx}"><div class="note-title">${escapeHtml(stripHtml(nota.titleHtml) || 'Sem título')}</div><div class="actions"><button class="action-btn pin-btn" data-pin="${idx}">📌</button><button class="action-btn delete-btn" data-del="${idx}">🗑</button></div></div>`;
+      });
+      notesList.innerHTML = html;
+      document.querySelectorAll('.pin-btn').forEach(btn => { btn.removeEventListener('click', handlePin); btn.addEventListener('click', handlePin); });
+      document.querySelectorAll('.delete-btn').forEach(btn => { btn.removeEventListener('click', handleDeleteClick); btn.addEventListener('click', handleDeleteClick); });
+      document.querySelectorAll('.note-card').forEach(card => { card.removeEventListener('click', handleEditClick); card.addEventListener('click', handleEditClick); });
+    }
+
+    function handlePin(e) { e.stopPropagation(); const idx = parseInt(e.currentTarget.getAttribute('data-pin'), 10); if (!isNaN(idx) && notes[idx]) { notes[idx].fixed = !notes[idx].fixed; saveToStorage(); renderNotes(); showToast(notes[idx].fixed ? 'Nota fixada!' : 'Nota desafixada!', '📌'); } }
+    function handleDeleteClick(e) { e.stopPropagation(); const idx = parseInt(e.currentTarget.getAttribute('data-del'), 10); if (!isNaN(idx) && notes[idx]) { pendingDeleteIndex = idx; confirmMsgSpan.innerHTML = `Excluir "<strong>${escapeHtml(stripHtml(notes[idx].titleHtml).substring(0,30))}</strong>"?<br>Essa ação é irreversível.`; confirmModal.style.display = 'flex'; } }
+    function handleEditClick(e) { if (e.target.classList && (e.target.classList.contains('action-btn') || e.target.closest('.actions'))) return; const idx = parseInt(e.currentTarget.getAttribute('data-idx'), 10); if (!isNaN(idx) && notes[idx]) openEditor(idx); }
+
+    function openEditor(index) {
+      if (index !== null && notes[index]) { currentEditIndex = index; titleEditor.innerHTML = notes[index].titleHtml || ''; bodyEditor.innerHTML = notes[index].bodyHtml || ''; }
+      else { currentEditIndex = null; titleEditor.innerHTML = ''; bodyEditor.innerHTML = ''; }
+      editorModal.style.display = 'flex';
+      setTimeout(() => titleEditor.focus(), 50);
+    }
+    function closeEditor() { editorModal.style.display = 'none'; currentEditIndex = null; activeEditor = null; stopContinuous(); }
+    function saveNote() {
+      const newTitle = titleEditor.innerHTML.trim(), newBody = bodyEditor.innerHTML.trim();
+      if (stripHtml(newTitle) === '' || stripHtml(newBody) === '') { showToast('Título e conteúdo não podem ficar vazios', '⚠️'); return; }
+      if (currentEditIndex !== null && currentEditIndex >= 0 && currentEditIndex < notes.length) { notes[currentEditIndex].titleHtml = newTitle; notes[currentEditIndex].bodyHtml = newBody; showToast('Nota atualizada!', '✅'); }
+      else { notes.push({ titleHtml: newTitle, bodyHtml: newBody, fixed: false }); showToast('Nota criada!', '✅'); }
+      saveToStorage(); closeEditor(); renderNotes();
+    }
+    function closeConfirm() { confirmModal.style.display = 'none'; pendingDeleteIndex = null; }
+    function confirmDelete() { if (pendingDeleteIndex !== null && pendingDeleteIndex >= 0 && pendingDeleteIndex < notes.length) { notes.splice(pendingDeleteIndex, 1); saveToStorage(); renderNotes(); showToast('Nota excluída', '🗑️'); if (currentEditIndex !== null && currentEditIndex >= notes.length) currentEditIndex = null; } closeConfirm(); }
+
+    let searchTimer;
+    function onSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(() => renderNotes(), 200); }
+
+    function setPlaceholder(el, text) { if (!el.innerText.trim()) el.innerHTML = text; el.addEventListener('focus', () => { if (el.innerText === text) el.innerHTML = ''; }); el.addEventListener('blur', () => { if (el.innerText.trim() === '') el.innerHTML = text; }); }
+
+    function init() {
+      loadFromStorage(); renderNotes();
+      setPlaceholder(titleEditor, 'Digite o título...');
+      setPlaceholder(bodyEditor, 'Digite o conteúdo...');
+      fabBtn.addEventListener('click', () => openEditor(null));
+      saveBtn.addEventListener('click', saveNote);
+      closeModalBtn.addEventListener('click', closeEditor);
+      confirmNo.addEventListener('click', closeConfirm);
+      confirmYes.addEventListener('click', confirmDelete);
+      searchInput.addEventListener('input', onSearch);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (confirmModal.style.display === 'flex') closeConfirm(); else if (editorModal.style.display === 'flex') closeEditor(); } });
+    }
+    init();
+  })();
+</script>
+</body>
+</html>
